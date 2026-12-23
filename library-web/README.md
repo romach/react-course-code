@@ -1,32 +1,23 @@
-# React + TypeScript + Vite
+# library-web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The frontend for the Library API: React, TypeScript and TanStack Query, built with Vite and Bun.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Start the Library API on `localhost:8080`, then:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+bun install
+bun run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The app is at http://localhost:5173.
+
+## Update the API client
+
+`openapi.json` is a copy of the API's OpenAPI spec, and `src/api/generated.ts` is the client Orval generates from it. Both are committed: a fresh clone builds without the API running and needs no generation step.
+
+- **The API changed** (a new endpoint, a renamed field): with the API running, run `bun run api:spec`, then `bun run api:types`, fix what no longer compiles, and commit both files with the fix.
+- **Orval was upgraded:** run `bun run api:types` and commit `src/api/generated.ts`. The API doesn't need to be running.
+
+Never edit `src/api/generated.ts` by hand: the next `api:types` overwrites it. Change `orval.config.ts` instead.

@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchJson } from "../api/fetchJson.ts";
-import type { Book, Page } from "../api/types.ts";
+import { listBooks } from "../api/generated.ts";
 
 type BookListProps = {
   authorId: string | null;
@@ -9,12 +8,11 @@ type BookListProps = {
 export function BookList({ authorId }: BookListProps) {
   const books = useQuery({
     queryKey: ["books", { authorId }],
-    queryFn: ({ signal }) => {
-      const url = authorId
-        ? `/api/books?authorId=${authorId}&sort=year,desc`
-        : "/api/books?sort=year,desc";
-      return fetchJson<Page<Book>>(url, signal);
-    },
+    queryFn: ({ signal }) =>
+      listBooks(
+        { authorId: authorId ?? undefined, sort: ["year,desc"] },
+        { signal },
+      ),
   });
 
   if (books.fetchStatus === "fetching") {
