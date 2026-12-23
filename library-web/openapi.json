@@ -1,0 +1,762 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Library API",
+    "description": "Books and their authors, as a JSON API. The sidebar lists every endpoint; this guide covers what they have in common.\n\n## Getting started\n\nThe API runs on `http://localhost:8080`. Create an author:\n\n```bash\ncurl -i -X POST http://localhost:8080/api/authors \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\": \"Andrew Hunt\"}'\n```\n\nThe answer is `201 Created`: the new author in the body, its address in the `Location` header. Create a book by that author, with the `id` from the body:\n\n```bash\ncurl -i -X POST http://localhost:8080/api/books \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"title\": \"The Pragmatic Programmer\", \"year\": 1999, \"authorIds\": [\"<the author id>\"]}'\n```\n\nThen list the books:\n\n```bash\ncurl http://localhost:8080/api/books\n```\n\n## Ids\n\nBooks and authors are identified by UUIDs, version 7, which the API creates. A request body never carries an id: a `POST` returns the new one, in the body and in the `Location` header.\n\n## Paging and sorting\n\n`GET /api/books` and `GET /api/authors` return one page at a time, as `{ \"content\": [...], \"page\": {...} }`, where `page` holds `size`, `number`, `totalElements` and `totalPages`. Three query parameters choose the page:\n\n| Parameter | Meaning | Default |\n| --- | --- | --- |\n| `page` | Page number, starting at 0 | `0` |\n| `size` | Items per page; more than 100 counts as 100 | `20` |\n| `sort` | `property,asc` or `property,desc`; repeat it to sort by several | `title` (books), `name` (authors) |\n\nItems that sort equal are ordered by id, so the pages of a list never overlap.\n\n## Errors\n\nEvery error is an RFC 9457 problem detail, `application/problem+json`, with `detail`, `instance`, `status` and `title`:\n\n| Status | When |\n| --- | --- |\n| `400` | The request body is invalid (the body then has an `errors` object: field name to message), or an id in the path isn't a UUID |\n| `404` | No book or author with that id, or a book names an author id that doesn't exist |\n| `409` | An author can't be deleted while they still have books |\n\nEach operation lists the errors it can return, with an example of each.\n",
+    "version": "v1"
+  },
+  "servers": [
+    { "url": "http://localhost:8080", "description": "Generated server url" }
+  ],
+  "tags": [
+    {
+      "name": "Books",
+      "description": "Create, read, replace and delete books"
+    },
+    {
+      "name": "Authors",
+      "description": "Create, read, replace and delete authors"
+    }
+  ],
+  "paths": {
+    "/api/books/{id}": {
+      "get": {
+        "tags": ["Books"],
+        "summary": "Get a book",
+        "operationId": "getBook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The book's id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "example": "01a125d2-f80e-7ba4-aa2d-d296d723ecb7"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The book",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MalformedBookId" },
+          "404": { "$ref": "#/components/responses/BookNotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Books"],
+        "summary": "Replace a book",
+        "description": "Sets the title, year and authors; authors left out are unlinked.",
+        "operationId": "replaceBook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The book's id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "example": "01a125d2-f80e-7ba4-aa2d-d296d723ecb7"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateBookRequest" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The book as stored now",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidBookOrId" },
+          "404": { "$ref": "#/components/responses/BookOrAuthorNotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Books"],
+        "summary": "Delete a book",
+        "description": "Its authors stay.",
+        "operationId": "deleteBook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The book's id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "example": "01a125d2-f80e-7ba4-aa2d-d296d723ecb7"
+          }
+        ],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "400": { "$ref": "#/components/responses/MalformedBookId" },
+          "404": { "$ref": "#/components/responses/BookNotFound" }
+        }
+      }
+    },
+    "/api/authors/{id}": {
+      "get": {
+        "tags": ["Authors"],
+        "summary": "Get an author",
+        "operationId": "getAuthor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The author's id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "example": "01a125d2-f7d2-77d5-a5a7-945523ee5cc1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The author",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthorResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/MalformedAuthorId" },
+          "404": { "$ref": "#/components/responses/AuthorNotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Authors"],
+        "summary": "Replace an author",
+        "operationId": "replaceAuthor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The author's id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "example": "01a125d2-f7d2-77d5-a5a7-945523ee5cc1"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateAuthorRequest" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The author as stored now",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthorResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidAuthorOrId" },
+          "404": { "$ref": "#/components/responses/AuthorNotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Authors"],
+        "summary": "Delete an author",
+        "description": "Only an author with no books can be deleted.",
+        "operationId": "deleteAuthor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The author's id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" },
+            "example": "01a125d2-f7d2-77d5-a5a7-945523ee5cc1"
+          }
+        ],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "400": { "$ref": "#/components/responses/MalformedAuthorId" },
+          "404": { "$ref": "#/components/responses/AuthorNotFound" },
+          "409": { "$ref": "#/components/responses/AuthorHasBooks" }
+        }
+      }
+    },
+    "/api/books": {
+      "get": {
+        "tags": ["Books"],
+        "summary": "List books",
+        "description": "A page of books, sorted by title unless `sort` says otherwise.",
+        "operationId": "listBooks",
+        "parameters": [
+          {
+            "name": "authorId",
+            "in": "query",
+            "description": "Only the books this author wrote or co-wrote",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" },
+            "example": "01a125d2-f7d2-77d5-a5a7-945523ee5cc1"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Zero-based page index (0..N)",
+            "required": false,
+            "schema": { "type": "integer", "default": 0, "minimum": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "The size of the page to be returned",
+            "required": false,
+            "schema": { "type": "integer", "default": 20, "minimum": 1 }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": ["title,ASC"],
+              "items": { "type": "string" }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of books",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedModelBookResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Books"],
+        "summary": "Create a book",
+        "description": "Every author id must belong to an existing author.",
+        "operationId": "createBook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateBookRequest" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created; the Location header holds the new book's URL",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BookResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidBook" },
+          "404": { "$ref": "#/components/responses/UnknownAuthorId" }
+        }
+      }
+    },
+    "/api/authors": {
+      "get": {
+        "tags": ["Authors"],
+        "summary": "List authors",
+        "description": "A page of authors, sorted by name unless `sort` says otherwise.",
+        "operationId": "listAuthors",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Zero-based page index (0..N)",
+            "required": false,
+            "schema": { "type": "integer", "default": 0, "minimum": 0 }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "The size of the page to be returned",
+            "required": false,
+            "schema": { "type": "integer", "default": 20, "minimum": 1 }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sorting criteria in the format: property,(asc|desc). Default sort order is ascending. Multiple sort criteria are supported.",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "default": ["name,ASC"],
+              "items": { "type": "string" }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of authors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedModelAuthorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Authors"],
+        "summary": "Create an author",
+        "operationId": "createAuthor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateAuthorRequest" }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created; the Location header holds the new author's URL",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthorResponse" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/InvalidAuthor" }
+        }
+      }
+    },
+    "/hello": {
+      "get": {
+        "tags": ["hello-controller"],
+        "operationId": "hello",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "description": "An RFC 9457 problem detail",
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "What went wrong with this request"
+          },
+          "instance": {
+            "type": "string",
+            "description": "The path of the request"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The HTTP status code"
+          },
+          "title": {
+            "type": "string",
+            "description": "A short summary of the kind of problem"
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "Only when validation failed: each invalid field and its message"
+          }
+        },
+        "required": ["detail", "instance", "status", "title"]
+      },
+      "CreateBookRequest": {
+        "type": "object",
+        "description": "A book to create, or the new state of an existing one",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The book's title",
+            "example": "The Pragmatic Programmer",
+            "minLength": 1
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Year of publication",
+            "example": 1999,
+            "exclusiveMinimum": 0
+          },
+          "authorIds": {
+            "type": "array",
+            "description": "Ids of the book's authors; each must exist",
+            "example": ["01a125d2-f7d2-77d5-a5a7-945523ee5cc1"],
+            "items": { "type": "string", "format": "uuid" },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": ["authorIds", "title", "year"]
+      },
+      "AuthorResponse": {
+        "type": "object",
+        "description": "An author",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The author's id, a UUIDv7",
+            "example": "01a125d2-f7d2-77d5-a5a7-945523ee5cc1"
+          },
+          "name": {
+            "type": "string",
+            "description": "The author's name",
+            "example": "Andrew Hunt"
+          }
+        },
+        "required": ["id", "name"]
+      },
+      "BookResponse": {
+        "type": "object",
+        "description": "A book with its authors",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The book's id, a UUIDv7",
+            "example": "01a125d2-f80e-7ba4-aa2d-d296d723ecb7"
+          },
+          "title": {
+            "type": "string",
+            "description": "The book's title",
+            "example": "The Pragmatic Programmer"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Year of publication",
+            "example": 1999
+          },
+          "authors": {
+            "type": "array",
+            "description": "The book's authors, sorted by name",
+            "items": { "$ref": "#/components/schemas/AuthorResponse" }
+          }
+        },
+        "required": ["authors", "id", "title", "year"]
+      },
+      "CreateAuthorRequest": {
+        "type": "object",
+        "description": "An author to create, or the new state of an existing one",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The author's name",
+            "example": "Andrew Hunt",
+            "minLength": 1
+          }
+        },
+        "required": ["name"]
+      },
+      "PageMetadata": {
+        "type": "object",
+        "properties": {
+          "size": { "type": "integer", "format": "int64" },
+          "number": { "type": "integer", "format": "int64" },
+          "totalElements": { "type": "integer", "format": "int64" },
+          "totalPages": { "type": "integer", "format": "int64" }
+        },
+        "required": ["number", "size", "totalElements", "totalPages"]
+      },
+      "PagedModelBookResponse": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BookResponse" }
+          },
+          "page": { "$ref": "#/components/schemas/PageMetadata" }
+        },
+        "required": ["content", "page"]
+      },
+      "PagedModelAuthorResponse": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/AuthorResponse" }
+          },
+          "page": { "$ref": "#/components/schemas/PageMetadata" }
+        },
+        "required": ["content", "page"]
+      }
+    },
+    "responses": {
+      "MalformedBookId": {
+        "description": "The id is not a UUID",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "The id is not a UUID": {
+                "summary": "The id is not a UUID",
+                "value": {
+                  "detail": "Failed to convert 'id' with value: 'not-a-uuid'",
+                  "instance": "/api/books/not-a-uuid",
+                  "status": 400,
+                  "title": "Bad Request"
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidBook": {
+        "description": "The request body is invalid",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "The request body is invalid": {
+                "summary": "The request body is invalid",
+                "value": {
+                  "detail": "One or more fields are invalid.",
+                  "instance": "/api/books",
+                  "status": 400,
+                  "title": "Validation failed",
+                  "errors": {
+                    "year": "must be greater than 0",
+                    "title": "must not be blank",
+                    "authorIds": "must not be empty"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidBookOrId": {
+        "description": "The request body is invalid, or the id is not a UUID",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "The request body is invalid": {
+                "summary": "The request body is invalid",
+                "value": {
+                  "detail": "One or more fields are invalid.",
+                  "instance": "/api/books/01a125d2-f80e-7ba4-aa2d-d296d723ecb7",
+                  "status": 400,
+                  "title": "Validation failed",
+                  "errors": {
+                    "year": "must be greater than 0",
+                    "title": "must not be blank",
+                    "authorIds": "must not be empty"
+                  }
+                }
+              },
+              "The id is not a UUID": {
+                "summary": "The id is not a UUID",
+                "value": {
+                  "detail": "Failed to convert 'id' with value: 'not-a-uuid'",
+                  "instance": "/api/books/not-a-uuid",
+                  "status": 400,
+                  "title": "Bad Request"
+                }
+              }
+            }
+          }
+        }
+      },
+      "BookNotFound": {
+        "description": "No book with this id",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "No book with this id": {
+                "summary": "No book with this id",
+                "value": {
+                  "detail": "No book with id 01a125d2-f80e-7ba4-aa2d-d296d723ecb7",
+                  "instance": "/api/books/01a125d2-f80e-7ba4-aa2d-d296d723ecb7",
+                  "status": 404,
+                  "title": "Resource not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "UnknownAuthorId": {
+        "description": "An author id doesn't exist",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "An author id doesn't exist": {
+                "summary": "An author id doesn't exist",
+                "value": {
+                  "detail": "No author with id [01a125d2-f7d2-77d5-a5a7-945523ee5cc1]",
+                  "instance": "/api/books",
+                  "status": 404,
+                  "title": "Resource not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "BookOrAuthorNotFound": {
+        "description": "No book with this id, or an author id doesn't exist",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "No book with this id": {
+                "summary": "No book with this id",
+                "value": {
+                  "detail": "No book with id 01a125d2-f80e-7ba4-aa2d-d296d723ecb7",
+                  "instance": "/api/books/01a125d2-f80e-7ba4-aa2d-d296d723ecb7",
+                  "status": 404,
+                  "title": "Resource not found"
+                }
+              },
+              "An author id doesn't exist": {
+                "summary": "An author id doesn't exist",
+                "value": {
+                  "detail": "No author with id [01a125d2-f7d2-77d5-a5a7-945523ee5cc1]",
+                  "instance": "/api/books/01a125d2-f80e-7ba4-aa2d-d296d723ecb7",
+                  "status": 404,
+                  "title": "Resource not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "MalformedAuthorId": {
+        "description": "The id is not a UUID",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "The id is not a UUID": {
+                "summary": "The id is not a UUID",
+                "value": {
+                  "detail": "Failed to convert 'id' with value: 'not-a-uuid'",
+                  "instance": "/api/authors/not-a-uuid",
+                  "status": 400,
+                  "title": "Bad Request"
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidAuthor": {
+        "description": "The request body is invalid",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "The request body is invalid": {
+                "summary": "The request body is invalid",
+                "value": {
+                  "detail": "One or more fields are invalid.",
+                  "instance": "/api/authors",
+                  "status": 400,
+                  "title": "Validation failed",
+                  "errors": { "name": "must not be blank" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidAuthorOrId": {
+        "description": "The request body is invalid, or the id is not a UUID",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "The request body is invalid": {
+                "summary": "The request body is invalid",
+                "value": {
+                  "detail": "One or more fields are invalid.",
+                  "instance": "/api/authors/01a125d2-f7d2-77d5-a5a7-945523ee5cc1",
+                  "status": 400,
+                  "title": "Validation failed",
+                  "errors": { "name": "must not be blank" }
+                }
+              },
+              "The id is not a UUID": {
+                "summary": "The id is not a UUID",
+                "value": {
+                  "detail": "Failed to convert 'id' with value: 'not-a-uuid'",
+                  "instance": "/api/authors/not-a-uuid",
+                  "status": 400,
+                  "title": "Bad Request"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AuthorNotFound": {
+        "description": "No author with this id",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "No author with this id": {
+                "summary": "No author with this id",
+                "value": {
+                  "detail": "No author with id 01a125d2-f7d2-77d5-a5a7-945523ee5cc1",
+                  "instance": "/api/authors/01a125d2-f7d2-77d5-a5a7-945523ee5cc1",
+                  "status": 404,
+                  "title": "Resource not found"
+                }
+              }
+            }
+          }
+        }
+      },
+      "AuthorHasBooks": {
+        "description": "The author still has books",
+        "content": {
+          "application/problem+json": {
+            "schema": { "$ref": "#/components/schemas/Problem" },
+            "examples": {
+              "The author still has books": {
+                "summary": "The author still has books",
+                "value": {
+                  "detail": "Author 01a125d2-f7d2-77d5-a5a7-945523ee5cc1 still has books; delete or re-author them first",
+                  "instance": "/api/authors/01a125d2-f7d2-77d5-a5a7-945523ee5cc1",
+                  "status": 409,
+                  "title": "Conflict"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
