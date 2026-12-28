@@ -1,3 +1,8 @@
+import { useId } from "react";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select.tsx";
 import { useAuthors } from "./useAuthors.ts";
 
 type AuthorFilterProps = {
@@ -6,24 +11,28 @@ type AuthorFilterProps = {
 };
 
 export function AuthorFilter({ value, onChange }: AuthorFilterProps) {
+  const selectId = useId();
   const authors = useAuthors();
 
   const options = authors.status === "success" ? authors.data.content : [];
 
   return (
-    <label>
-      Author{" "}
-      <select
+    <div className="flex items-center gap-2">
+      <label htmlFor={selectId} className="text-sm font-medium">
+        Author
+      </label>
+      <NativeSelect
+        id={selectId}
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value || null)}
       >
-        <option value="">All authors</option>
+        <NativeSelectOption value="">All authors</NativeSelectOption>
         {options.map((author) => (
-          <option key={author.id} value={author.id}>
+          <NativeSelectOption key={author.id} value={author.id}>
             {author.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
-    </label>
+      </NativeSelect>
+    </div>
   );
 }
