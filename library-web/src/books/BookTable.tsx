@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button.tsx";
+import { Link } from "@tanstack/react-router";
 import {
   Table,
   TableBody,
@@ -9,21 +8,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx";
-import { listBooks } from "../api/generated.ts";
+import { useBooks } from "./useBooks.ts";
 
 type BookTableProps = {
   authorId: string | null;
 };
 
 export function BookTable({ authorId }: BookTableProps) {
-  const books = useQuery({
-    queryKey: ["books", { authorId }],
-    queryFn: ({ signal }) =>
-      listBooks(
-        { authorId: authorId ?? undefined, sort: ["year,desc"] },
-        { signal },
-      ),
-  });
+  const books = useBooks(authorId);
 
   if (books.fetchStatus === "fetching") {
     return <p className="text-muted-foreground">Loading books...</p>;
@@ -31,19 +23,7 @@ export function BookTable({ authorId }: BookTableProps) {
   if (books.fetchStatus === "paused") {
     return <p className="text-muted-foreground">Waiting for the network...</p>;
   }
-  if (books.status === "error") {
-    return (
-      <p>
-        <span className="text-destructive">
-          Could not load books: {books.error.message}
-        </span>{" "}
-        <Button variant="outline" size="sm" onClick={() => books.refetch()}>
-          Try again
-        </Button>
-      </p>
-    );
-  }
-  if (books.status === "pending") {
+  if (books.status !== "success") {
     return null;
   }
 
@@ -64,7 +44,15 @@ export function BookTable({ authorId }: BookTableProps) {
       <TableBody>
         {content.map((book) => (
           <TableRow key={book.id}>
-            <TableCell className="font-medium">{book.title}</TableCell>
+            <TableCell className="font-medium">
+              <Link
+                to="/books/$bookId"
+                params={{ bookId: book.id }}
+                className="underline underline-offset-4"
+              >
+                {book.title}
+              </Link>
+            </TableCell>
             <TableCell>{book.year}</TableCell>
             <TableCell>
               {book.authors.map((author) => author.name).join(", ")}
