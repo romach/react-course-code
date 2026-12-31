@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AuthorTable } from "../../authors/AuthorTable.tsx";
+import { AuthorTable } from "@/features/authors/AuthorTable.tsx";
 
 export const Route = createFileRoute("/authors/")({
   component: AuthorsPage,

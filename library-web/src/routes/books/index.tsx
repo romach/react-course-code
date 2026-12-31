@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
-import { AuthorFilter } from "../../authors/AuthorFilter.tsx";
-import { useAuthors } from "../../authors/useAuthors.ts";
-import { BookTable } from "../../books/BookTable.tsx";
-import { useBooks } from "../../books/useBooks.ts";
+import { LoadError } from "@/components/LoadError.tsx";
+import { AuthorFilter } from "@/features/authors/AuthorFilter.tsx";
+import { useAuthors } from "@/features/authors/useAuthors.ts";
+import { BookTable } from "@/features/books/BookTable.tsx";
+import { BookTableSkeleton } from "@/features/books/BookTableSkeleton.tsx";
+import { useBooks } from "@/features/books/useBooks.ts";
 
 export const Route = createFileRoute("/books/")({
   component: BooksPage,
@@ -28,21 +29,27 @@ function BooksPage() {
     return (
       <>
         <h1 className="text-2xl font-semibold">Books</h1>
-        <p>
-          <span className="text-destructive">Could not load the page.</span>{" "}
-          <Button variant="outline" size="sm" onClick={tryAgain}>
-            Try again
-          </Button>
-        </p>
+        <LoadError message="Could not load the page." onTryAgain={tryAgain} />
       </>
     );
   }
+
+  const isFetching = books.fetchStatus === "fetching";
 
   return (
     <>
       <h1 className="text-2xl font-semibold">Books</h1>
       <AuthorFilter value={authorId} onChange={setAuthorId} />
-      <BookTable authorId={authorId} />
+      {isFetching && books.status === "pending" && <BookTableSkeleton />}
+      {books.fetchStatus === "paused" && (
+        <p className="text-muted-foreground">Waiting for the network...</p>
+      )}
+      {books.fetchStatus !== "paused" && books.status === "success" && (
+        <div className={isFetching ? "animate-pulse delay-200" : undefined}>
+          {isFetching && <p className="sr-only">Loading books...</p>}
+          <BookTable books={books.data} />
+        </div>
+      )}
     </>
   );
 }

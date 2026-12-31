@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BookDetails } from "../../books/BookDetails.tsx";
+import { BookDetails } from "@/features/books/BookDetails.tsx";
 
 export const Route = createFileRoute("/books/$bookId")({
   component: BookPage,

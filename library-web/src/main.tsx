@@ -3,7 +3,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { ErrorPage } from "./ErrorPage.tsx";
+import { ErrorPage } from "@/components/ErrorPage.tsx";
 import "./index.css";
 import { routeTree } from "./routeTree.gen.ts";
 

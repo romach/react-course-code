@@ -23,6 +23,7 @@ export function AuthorFilter({ value, onChange }: AuthorFilterProps) {
       </label>
       <NativeSelect
         id={selectId}
+        className="w-48"
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value || null)}
       >
