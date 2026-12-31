@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { listBooks } from "../api/generated.ts";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { listBooks } from "@/api/generated.ts";
 
 export function useBooks(authorId: string | null) {
   return useQuery({
@@ -9,5 +9,6 @@ export function useBooks(authorId: string | null) {
         { authorId: authorId ?? undefined, sort: ["year,desc"] },
         { signal },
       ),
+    placeholderData: keepPreviousData,
   });
 }
