@@ -22,9 +22,7 @@ export function AuthorTable() {
   if (authors.status === "error") {
     return (
       <p>
-        <span className="text-destructive">
-          Could not load authors: {authors.error.message}
-        </span>{" "}
+        <span className="text-destructive">Could not load authors.</span>{" "}
         <Button variant="outline" size="sm" onClick={() => authors.refetch()}>
           Try again
         </Button>
